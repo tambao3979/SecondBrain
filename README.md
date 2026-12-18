@@ -1,0 +1,78 @@
+# Second Brain cá nhân
+
+Ứng dụng web tiếng Việt để lưu ghi chú, nối nguồn, tạo việc, đặt lịch và duyệt đề xuất từ ảnh. Hạn của việc không phải cuộc hẹn. Xếp lịch chỉ ghi các thay đổi khi bấm **Áp dụng**. Tuần bắt đầu thứ Hai, hiển thị theo giờ Việt Nam.
+
+## Dùng thử trên máy, không cần khóa hay Docker
+
+Dùng Node.js 24 và npm, tài khoản hệ điều hành thông thường (không chạy PostgreSQL bằng root). Trong thư mục có package.json:
+
+```sh
+npm ci
+npm run demo
+```
+
+Mở http://127.0.0.1:3000. Chờ Next.js biên dịch lần đầu. **An** có lịch, ghi chú và việc mẫu. **Bình** chỉ có cuộc họp 09:00, thích hợp để thử từ ảnh. Dùng trình duyệt khác hoặc cửa sổ riêng tư để thử song song hai tài khoản. Dừng bằng Ctrl+C. Nếu cần đổi cổng, đặt biến PORT trước khi chạy.
+
+**Demo không phải nơi lưu dữ liệu thật.** Chỉ lắng nghe trên máy cục bộ, ai truy cập được đều có thể chọn tài khoản mẫu. PostgreSQL 17 và tệp ảnh nằm trong thư mục tạm, tồn tại qua tải lại trang nhưng không được giữ giữa các lần chạy. Đồng hồ cố định ở 08:10 ngày 15/03/2027. Phân tích mô phỏng, không gửi ảnh ra ngoài. Không chia sẻ cổng demo hoặc chuyển tiếp qua proxy.
+
+Nếu đã có bản xem trước chạy ở cổng 3000, mở luôn địa chỉ trên thay vì chạy thêm máy chủ. Để chạy bản demo khác trong PowerShell: `$env:PORT='3001'; npm run demo`, rồi mở http://127.0.0.1:3001. Dùng `Remove-Item Env:PORT` để trả về cổng mặc định trong phiên PowerShell đó.
+
+### Thử quy trình Sao Mai
+
+1. Mở **Bình → Cài đặt** (điện thoại: chạm ảnh đại diện). Chọn **Bật phân tích ảnh → Lưu cài đặt**.
+2. **Hôm nay → Thêm ảnh**, chọn [01.png](tests/fixtures/images/01.png) rồi **Lưu ảnh → Phân tích ảnh**. Thử đóng và mở lại từ **Hộp thư**. Bản nháp chưa tạo việc, lịch hay kết quả tìm kiếm.
+3. Đọc lại nội dung, chọn việc **Chuẩn bị slide** và sự kiện **Họp demo**, bấm **Xác nhận**. Việc có hạn 12:00 nhưng chưa có giờ làm. Mở **Xếp lịch → Xem trước** rồi duyệt 10:00–11:00.
+4. Thêm sự kiện **Cuộc gọi** 10:00–10:30 cùng ngày. Bấm **Thử xếp lại → Xem trước**. Chỉ sau khi bấm **Áp dụng**, giờ làm mới dời sang 10:30–11:30. Hạn vẫn là 12:00.
+5. Nhấn Ctrl/Cmd + K, gõ `mau mau xanh`, mở ghi chú để xem ảnh và các mục đã liên kết. Thử lại ảnh 10 để kiểm tra báo trùng. Các tệp 01–10 là ảnh thử tổng hợp; ảnh lạ trong chế độ mô phỏng nhận nội dung Sao Mai, không phải OCR.
+
+**Ghi nhanh**: Ctrl/Cmd + Enter để lưu. Khi soạn, gõ `[[` và chọn đúng trang. Bôi đen đoạn văn để tạo việc hoặc sự kiện. Chờ **Đã lưu** trước khi đóng. Nếu mất mạng, giữ tab đang sửa rồi **Thử lại** khi có mạng; không có kho bản nháp ngoại tuyến qua lần đóng trình duyệt. **Nhập nhanh** hiểu các mẫu như “Họp với An mai 9h-10h”, “Viết báo cáo 45p hạn mai 16h”. Xem và chỉnh lại biểu mẫu trước khi lưu. Nhắc lịch chỉ khi mở ứng dụng.
+
+## Dữ liệu lưu lâu dài: môi trường Supabase riêng
+
+Dùng **dự án Supabase thử trống**, tách biệt dữ liệu thật. Dùng PostgreSQL 17, có Auth, Storage và quyền tạo btree_gist. Không chạy scripts/test-db.sql hoặc scripts/seed.sql trên Supabase. Sao lưu trước mọi thay đổi lược đồ. Không đưa khóa, mật khẩu hoặc URL kết nối vào chat, mã nguồn, lịch sử shell hay biến NEXT_PUBLIC_*.
+
+1. Trong Supabase Auth, bật email/mật khẩu, tắt đăng ký tự do. Tạo và xác nhận hai người dùng thử qua quản trị. Chỉ cấp tài khoản cho người được phép. Ứng dụng không mở đăng ký.
+2. Dùng tài khoản quản trị dự án thử chạy **một lần** các tệp trong [supabase/migrations](supabase/migrations) theo thứ tự 000100 → 000200 → 000300 → 000400 (SQL Editor, từng tệp). Cần schema auth, storage có sẵn. Không dùng lại bucket images của hệ thống khác. Kiểm tra bucket **images** riêng tư và không có chính sách khác cho phép truy cập ngoài ứng dụng.
+3. Dùng psql với kết nối quản trị bảo mật vào đúng DB thử. Cấp mật khẩu riêng mạnh cho vai trò máy chủ bằng lệnh tương tác `\password brain_server`, sau đó `ALTER ROLE brain_server LOGIN;`. Không cấp BYPASSRLS, quyền chủ sở hữu hay quyền postgres cho tài khoản ứng dụng. Xác minh kết nối bằng vai trò này. Tài khoản brain_app không đăng nhập trực tiếp.
+4. Sao chép [.env.example](.env.example) thành `.env.local`, điền các biến dưới đây. Khởi động lại máy chủ sau khi sửa. Không đặt DEMO_DIR, DEMO_PASSWORD, DEMO_NOW. Chạy `npm run dev`, mở http://127.0.0.1:3000. Lệnh này **không** khởi tạo cơ sở dữ liệu hay tự bật demo.
+
+| Biến | Cấu hình máy chủ |
+| --- | --- |
+| DATABASE_URL | PostgreSQL URI của brain_server, mật khẩu mã hóa URL; direct hoặc session pooler. Dùng TLS xác minh chứng chỉ khi kết nối từ xa. Không dùng tài khoản quản trị. |
+| SUPABASE_URL | URL API dự án thử; phải cùng dự án với PostgreSQL. |
+| SUPABASE_ANON_KEY | Khóa anon của dự án cho Supabase Auth. |
+| SUPABASE_SERVICE_ROLE_KEY | Khóa JWT service_role phía máy chủ để đọc/ghi Storage. Bảo vệ như mật khẩu quản trị. |
+| APP_ORIGIN | URL gốc đúng giao thức, tên miền và cổng, không có dấu / ở cuối. Bắt buộc sau reverse proxy. |
+| VISION_MODE | off mặc định, mock để thử UI, live để dùng OpenAI khi được cho phép. |
+| OPENAI_MODEL, OPENAI_API_KEY | Chỉ cần cho live. Chọn model hỗ trợ ảnh và Structured Outputs qua Responses API. |
+
+Ảnh JPEG, PNG hoặc WebP tĩnh, một tệp/lượt, tối đa 5 MiB, 24 triệu điểm ảnh. Máy chủ kiểm tra định dạng, tự xoay và mã hóa lại để loại siêu dữ liệu. Ảnh lưu có thể không giống từng byte của tệp gốc. Bật live cần cả cấu hình máy chủ, quyền trong Cài đặt và thao tác **Phân tích ảnh**. Chỉ gửi ảnh đang chọn, không gửi kho ghi chú; giới hạn 10 lượt/tài khoản/ngày theo giờ Việt Nam, gồm cả lượt lỗi sau khi bắt đầu. Chỉ thử ảnh không nhạy cảm trước, kiểm lại số và giờ bằng mắt. Muốn tắt: đặt VISION_MODE=off rồi khởi động lại.
+
+## Kiểm thử và bản dựng
+
+Xem [kết quả nghiệm thu](RELEASE.md) và [tình trạng từng chặng](PROGRESS.md). Các kết quả cục bộ không thay thế phép thử trên dự án Supabase và dịch vụ đọc ảnh thật.
+
+Chạy từ mã sạch sau npm ci. Các bộ tích hợp, phục hồi và trình duyệt tự dựng PostgreSQL và thư mục tệp mới, không chạy migration lên DATABASE_URL của người dùng. Không chạy đồng thời nhiều máy chủ trên cùng cổng. Playwright dùng cổng 3317 và cần bản build mới.
+
+```sh
+npx playwright install chromium
+npm run lint
+npm run typecheck
+npm test
+npm run test:integration
+npm run test:restore
+npm run build
+npm run test:e2e
+npm run preview
+```
+
+**preview** chạy bản build với dữ liệu tạm như demo. **npm start** dùng cấu hình Supabase riêng, không nạp mẫu. Đặt sau HTTPS riêng tư để cookie Secure hoạt động, chặn truy cập công khai, không cache trang hoặc API cá nhân. Đảm bảo proxy nhận >5 MiB gồm multipart, timeout đủ cho phân tích (máy chủ tối đa 90 giây), giới hạn tốc độ đăng nhập và hạn mức nhà cung cấp. Không thu nội dung, chuỗi tìm kiếm, URL có chữ ký, cookie hay token trong log; kiểm soát truy cập và mã hóa DB, tệp và sao lưu. Theo dõi tổng dung lượng ảnh, lượt, lỗi, độ trễ và chi phí. Trước khi mở cho người dùng, thử lại K01–K12 trong [kế hoạch](SECOND_BRAIN_PLAN.md), kiểm tra xóa/khôi phục, đăng xuất, cô lập tài khoản và đường dẫn ảnh. Xem [RELEASE.md](RELEASE.md) về giới hạn kiểm thử.
+
+## Xuất, sao lưu và quay lại
+
+- **Cài đặt → Xuất dữ liệu**: ZIP UTF-8 gồm manifest, notes/*.md (cả thùng rác), images/ cho ảnh sẵn sàng, tasks.json, calendar.json và links.json. Không có phiên, bí mật hay nháp AI. Không phải gói nhập hoặc bản phục hồi toàn hệ thống. Bảo quản riêng vì ZIP không mã hóa. Không xóa hẳn trước khi kiểm tra bản sao. Nếu xóa tệp lỗi, thử lại ở Thùng rác.
+- **Diễn tập cục bộ**: `npm run test:restore` tạo ghi chú có dấu và ảnh giả, dừng DB sạch, sao chép DB và tệp sang bản chụp, phục hồi vào thư mục khác, mở lại PostgreSQL, đối chiếu ghi chú và từng byte ảnh. Xóa thư mục thử sau khi kết thúc. Không sao chép thư mục dữ liệu của PostgreSQL đang chạy.
+- **Giữ bản sao thử để xem**: chạy `npm run test:restore -- --keep`. Mỗi lần tạo một thư mục mới `.local/restore-…/` gồm `db/`, `files/` và `result.json` (tiêu đề đã phục hồi, đường dẫn ảnh PNG, SHA-256 và số byte khớp). Chỉ tạo báo cáo sau khi đọc được dữ liệu từ bản phục hồi riêng. Không dùng cụm thử này thay cho dự án thật; không chia sẻ hoặc đưa bản sao vào Git.
+- **Hệ thống riêng**: tạm dừng ghi và chờ lượt phân tích/tải ảnh hoàn tất. Ghi lại commit, phiên bản PostgreSQL, migration và cấu hình quyền. Tạo backup nhất quán theo [hướng dẫn Supabase](https://supabase.com/docs/guides/platform/backups), bảo đảm có dữ liệu Auth và ID, bảng, RLS, vai trò, extension. Backup DB không chứa nội dung tệp Storage: sao chép riêng toàn bộ object bucket images theo đúng đường dẫn, kiểm kê SHA-256 và số lượng. Mã hóa, giới hạn truy cập và lưu bản sao độc lập. Tách khóa khỏi bản sao.
+- **Thử phục hồi** trên dự án cô lập, AI tắt, không nối dịch vụ thật: phục hồi DB theo nhà cung cấp, xác minh vai trò và chính sách, vô hiệu hóa phiên cũ, phục hồi tệp cùng đường dẫn bằng Storage API. Đối chiếu kiểm kê, mã băm, mẫu ghi chú, liên kết và ảnh qua đúng hai tài khoản; chạy kiểm tra quyền trước khi chuyển lưu lượng.
+- **Quay lại**: chặn ghi, sao lưu trạng thái gặp lỗi, quay về bản build của mốc Git tương thích. Nếu lược đồ không tương thích, phục hồi bộ DB và tệp trước thay đổi sang môi trường riêng, đối chiếu các ghi phát sinh rồi mới chuyển kết nối. Không reset DB thật. Nếu AI lỗi, tắt AI; nếu xếp lịch lỗi, không duyệt đề xuất và dùng lịch thủ công.

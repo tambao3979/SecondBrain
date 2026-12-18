@@ -1,0 +1,137 @@
+.frame {
+  container-type: inline-size;
+  min-width: 0;
+}
+.frame .date {
+  width: auto;
+  max-width: 100%;
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.day {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 0.9rem;
+}
+.week .day {
+  font-size: 0.8rem;
+}
+.today {
+  color: var(--accent);
+  border-bottom: 2px solid currentColor;
+}
+.task,
+.free,
+.slot {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px;
+  border-radius: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task,
+.free {
+  justify-content: space-between;
+}
+.task {
+  border: 1px solid var(--line);
+}
+.free {
+  color: var(--muted);
+  font-size: 0.82rem;
+  border: 1px dashed var(--line);
+}
+.slot {
+  background: var(--tint);
+  color: var(--accent);
+  border-left: 3px solid currentColor;
+}
+.slot strong {
+  flex: 1;
+  min-width: min(100%, 140px);
+}
+.slot svg {
+  flex: none;
+}
+.fixed {
+  color: #3b5187;
+  background: #edf2fc;
+}
+.task:hover,
+.free:hover {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.slot:hover {
+  outline: 1px solid currentColor;
+}
+.week .slot,
+.week .free {
+  flex-direction: column;
+  align-items: start;
+  padding: 10px;
+}
+.editor {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.editor > *,
+.editor label,
+.editor input,
+.editor select {
+  min-width: 0;
+  max-width: 100%;
+}
+.editor p {
+  overflow-wrap: anywhere;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.hint {
+  background: var(--tint);
+  color: var(--accent);
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+.schedule {
+  border-top: 1px solid var(--line);
+  padding: 18px 0;
+}
+@container (width < 1000px) {
+  .week {
+    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+    gap: 18px;
+  }
+}
+@container (width < 530px) {
+  .week {
+    grid-template-columns: 1fr;
+  }
+  .week .day {
+    font-size: 0.9rem;
+  }
+  .week .free {
+    flex-direction: row;
+  }
+  .slot {
+    align-items: start;
+    flex-direction: column;
+  }
+}

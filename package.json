@@ -1,0 +1,54 @@
+{
+  "name": "second-brain",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1",
+    "demo": "node scripts/demo.mjs",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1",
+    "lint": "eslint src scripts tests",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "test:integration": "node scripts/demo.mjs test",
+    "test:e2e": "playwright test",
+    "test:restore": "node scripts/demo.mjs restore",
+    "preview": "node scripts/demo.mjs preview"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@supabase/supabase-js": "^2.95.0",
+    "fflate": "^0.8.2",
+    "lucide-react": "^0.577.0",
+    "luxon": "^3.7.2",
+    "next": "16.5.3",
+    "pg": "^8.16.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10",
+    "remark-gfm": "^4",
+    "sharp": "^0.34.5",
+    "zod": "^4.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@tailwindcss/postcss": "^4.2.0",
+    "@types/luxon": "^3.7.1",
+    "@types/node": "^24",
+    "@types/pg": "^8.16.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "embedded-postgres": "17.12.0-beta.19",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
+    "postcss": "^8.5.8",
+    "prettier": "^3.8.0",
+    "tailwindcss": "^4.2.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.18"
+  }
+}
