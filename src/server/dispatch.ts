@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { Problem, type Body, type DB, type Context } from "./core";
 import { notesApi } from "./notes";
+import { noteBatch } from "./note-batch";
+import { decide } from "./telegram/drafts";
 import { calendarApi } from "./calendar";
 import { plannerApi } from "./planner";
 import { imagesApi, confirmApi } from "./images";
@@ -18,6 +20,13 @@ function action(
   if (path === "workspace" && method === "GET") return workspace(db, email);
   if (path === "export" && method === "GET") return download(db);
   if (path === "profile" && method === "PATCH") return updateProfile(db, body);
+  if (path === "note-batch" && method === "POST") return noteBatch(db, body);
+  if (path === "proposals/decide" && method === "POST") {
+    const { id, approve } = z
+      .strictObject({ id: z.uuid(), approve: z.boolean() })
+      .parse(body);
+    return decide(db, "workspace", id, approve).then((kind) => ({ id, kind }));
+  }
   if (path === "search" || /^notes(?:\/[^/]+)?$/.test(path))
     return notesApi(db, path, method, body);
   if (/^(tasks|calendar)(?:\/[^/]+)?$/.test(path))

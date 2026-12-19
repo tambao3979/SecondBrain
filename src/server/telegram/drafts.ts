@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ZONE, type Note } from "@/domain/model";
+import { ZONE, type Note, type PendingProposal } from "@/domain/model";
 import { parseQuickInput } from "@/domain/quick-input";
 import { local } from "@/domain/today";
 import { cleanTags } from "@/domain/search";
@@ -117,62 +117,100 @@ export async function propose(
   );
   return row.id;
 }
-async function pending(db: DB, owner: Owner, id: string) {
-  // context.tx already holds the per-user advisory lock, including through deletion.
-  const [row] = await db.q<{
-    payload: unknown;
-    note_id: string | null;
-    note_version: number | null;
-  }>(
-    "select payload,note_id,note_version from telegram_drafts where user_id=$1 and bot_id=$2 and chat_id=$3 and id=$4 and expires_at>now()",
-    [db.userId, owner.botId, owner.chatId, id],
+// Web identity comes from the authenticated DB context, never from request fields.
+// A Telegram request additionally has to match its exact bot and private chat.
+type Scope = Owner | "workspace";
+type DraftRow = {
+  id: string;
+  note_id: string | null;
+  note_version: number | null;
+  note_title: string | null;
+  current_version: number | null;
+  expires_at: string;
+  payload: unknown;
+};
+function pending(db: DB, scope: Scope, id?: string, offset = 0) {
+  const web = scope === "workspace";
+  return db.q<DraftRow>(
+    `select d.id,d.payload,d.note_id,d.note_version,d.expires_at,
+            n.title as note_title,n.version as current_version
+       from telegram_drafts d
+       left join notes n on n.user_id=d.user_id and n.id=d.note_id
+      where d.user_id=$1 and d.expires_at>statement_timestamp()
+        and ($2::boolean or (d.bot_id=$3 and d.chat_id=$4))
+        and ($5::uuid is null or d.id=$5) and n.deleted_at is null
+      order by d.expires_at,d.id limit $6 offset $7`,
+    [
+      db.userId,
+      web,
+      web ? null : scope.botId,
+      web ? null : scope.chatId,
+      id ?? null,
+      web ? null : proposalPageSize + 1,
+      offset,
+    ],
   );
-  return row;
 }
 const stamp = (s: string) => local(s).toFormat("dd/MM/yyyy HH:mm");
+export const proposalPageSize = 8;
+function card(row: DraftRow): PendingProposal {
+  const p = draft.parse(row.payload);
+  return {
+    id: row.id,
+    kind: p.kind,
+    title: p.kind === "tags" ? "Thay toàn bộ thẻ" : p.title,
+    detail:
+      p.kind === "task"
+        ? p.duration_min +
+          " phút · " +
+          (p.due_at ? "Hạn " + stamp(p.due_at) : "Không có hạn")
+        : p.kind === "event"
+          ? stamp(p.starts_at) + " – " + stamp(p.ends_at)
+          : p.tags.map((t) => "#" + t).join(" · "),
+    expiresAt: row.expires_at,
+    noteId: row.note_id,
+    noteTitle: row.note_title,
+    outdated: row.current_version !== row.note_version,
+  };
+}
+export async function pendingProposals(db: DB, scope: Scope, offset = 0) {
+  return (await pending(db, scope, undefined, offset)).map(card);
+}
 export async function preview(
   db: DB,
   owner: Owner,
   id: string,
 ): Promise<Reply | undefined> {
-  const row = await pending(db, owner, id);
+  const [row] = await pending(db, owner, id);
   if (!row) return;
-  const p = draft.parse(row.payload);
-  const note = row.note_id ? await activeNote(db, row.note_id) : null;
-  const label =
-    p.kind === "task"
-      ? "Việc: " +
-        p.title +
-        "\n" +
-        p.duration_min +
-        " phút · " +
-        (p.due_at ? "Hạn " + stamp(p.due_at) : "Không có hạn")
-      : p.kind === "event"
-        ? "Lịch: " +
-          p.title +
-          "\n" +
-          stamp(p.starts_at) +
-          " – " +
-          stamp(p.ends_at)
-        : "Thay toàn bộ thẻ bằng: " + p.tags.join(", ");
+  const item = card(row);
+  const skip = button("Bỏ qua", "no:" + id);
   return {
     text: [
-      label,
-      note ? "Ghi chú: " + note.title : "",
-      "Chưa áp dụng · giờ Việt Nam · duyệt trong 24 giờ",
+      (item.kind === "task"
+        ? "Việc: "
+        : item.kind === "event"
+          ? "Lịch: "
+          : "") + item.title,
+      item.detail,
+      item.noteTitle ? "Ghi chú: " + item.noteTitle : "",
+      item.outdated
+        ? "Ghi chú nguồn đã thay đổi. Hãy gửi lệnh mới."
+        : "Chưa áp dụng · hết hạn " + stamp(item.expiresAt) + " (giờ Việt Nam)",
     ]
       .filter(Boolean)
       .join("\n"),
-    buttons: [[button("Xác nhận", "yes:" + id), button("Bỏ qua", "no:" + id)]],
+    buttons: [item.outdated ? [skip] : [button("Xác nhận", "yes:" + id), skip]],
   };
 }
 export async function decide(
   db: DB,
-  owner: Owner,
+  owner: Scope,
   id: string,
   approve: boolean,
 ) {
-  const row = await pending(db, owner, id);
+  // The workspace lock is held until the draft deletion and its effect both commit.
+  const [row] = await pending(db, owner, id);
   if (!row) throw new Problem(409, "Đề xuất đã được xử lý hoặc hết hạn.");
   await db.q("delete from telegram_drafts where user_id=$1 and id=$2", [
     db.userId,

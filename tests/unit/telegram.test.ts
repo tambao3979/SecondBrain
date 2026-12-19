@@ -74,9 +74,14 @@ it("rejects invalid or demo bindings before polling without printing submitted v
     botId: 123456,
     userId: env.SECOND_BRAIN_USER_ID,
     at: "07:30",
+    reminders: false,
     ai: { classify: expect.any(Function) },
   });
+  expect(
+    configure({ ...env, TELEGRAM_REMINDERS_ENABLED: "true" }).reminders,
+  ).toBe(true);
   for (const patch of [
+    { TELEGRAM_REMINDERS_ENABLED: "yes" },
     { TELEGRAM_ALLOWED_USER_ID: "-42" },
     { TELEGRAM_ALLOWED_USER_ID: "9007199254740993" },
     { TELEGRAM_MORNING_TIME: "12:30" },

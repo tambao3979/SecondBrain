@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Problem, type DB, type Body } from "./core";
 import type { Profile, Workspace } from "@/domain/model";
+import { pendingProposals } from "./telegram/drafts";
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const profileInput = z
   .object({
@@ -39,7 +40,7 @@ export async function workspace(db: DB, email: string): Promise<Workspace> {
   );
   const mode = process.env.VISION_MODE;
   const [usage] = await q(
-    "select count(*) as used from operations where action='analysis' and created_at>=date_trunc('day',now(),'Asia/Ho_Chi_Minh')",
+    "select count(*) as used, to_regclass('public.telegram_drafts') is not null as has_telegram from operations where action='analysis' and created_at>=date_trunc('day',now(),'Asia/Ho_Chi_Minh')",
   );
   return {
     now,
@@ -53,6 +54,10 @@ export async function workspace(db: DB, email: string): Promise<Workspace> {
         ? mode
         : "off",
     demo: !!process.env.DEMO_DIR,
+    // The web app can still run without the optional Telegram migration.
+    proposals: usage.has_telegram
+      ? await pendingProposals(db, "workspace")
+      : [],
     remaining: Math.max(0, 10 - Number(usage.used)),
     profile: (
       await q<Profile>(

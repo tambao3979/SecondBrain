@@ -25,7 +25,24 @@ Nếu đã có bản xem trước chạy ở cổng 3000, mở luôn địa ch�
 4. Thêm sự kiện **Cuộc gọi** 10:00–10:30 cùng ngày. Bấm **Thử xếp lại → Xem trước**. Chỉ sau khi bấm **Áp dụng**, giờ làm mới dời sang 10:30–11:30. Hạn vẫn là 12:00.
 5. Nhấn Ctrl/Cmd + K, gõ `mau mau xanh`, mở ghi chú để xem ảnh và các mục đã liên kết. Thử lại ảnh 10 để kiểm tra báo trùng. Các tệp 01–10 là ảnh thử tổng hợp; ảnh lạ trong chế độ mô phỏng nhận nội dung Sao Mai, không phải OCR.
 
-**Ghi nhanh**: Ctrl/Cmd + Enter để lưu. Khi soạn, gõ `[[` và chọn đúng trang. Bôi đen đoạn văn để tạo việc hoặc sự kiện. Chờ **Đã lưu** trước khi đóng. Nếu mất mạng, giữ tab đang sửa rồi **Thử lại** khi có mạng; không có kho bản nháp ngoại tuyến qua lần đóng trình duyệt. **Nhập nhanh** hiểu các mẫu như “Họp với An mai 9h-10h”, “Viết báo cáo 45p hạn mai 16h”. Xem và chỉnh lại biểu mẫu trước khi lưu. Nhắc lịch chỉ khi mở ứng dụng.
+**Ghi nhanh**: Ctrl/Cmd + Enter để lưu. Khi soạn, gõ `[[` và chọn đúng trang. Bôi đen đoạn văn để tạo việc hoặc sự kiện. **Nhập nhanh** hiểu các mẫu như “Họp với An mai 9h-10h”, “Viết báo cáo 45p hạn mai 16h”. Xem và chỉnh lại biểu mẫu trước khi lưu.
+
+### Dashboard lịch tháng
+
+Màn hình **Lịch** mở mặc định ở chế độ **Tháng**. Dashboard hiển thị lưới toàn tháng, sự kiện và giờ làm đã xếp theo từng ngày, số việc đang mở, ngày bận nhất, việc quá hạn và việc chưa xếp. Bấm một ngày để chuyển sang lịch ngày; dùng **Ngày** hoặc **Tuần** để xem chi tiết theo giờ. Dùng mũi tên tháng để chuyển tháng; dữ liệu chỉ tính các mục chưa hủy và hiển thị theo giờ Việt Nam.
+
+### Khi đổi thiết bị hoặc mất mạng
+
+- Nhấn **Đồng bộ ngay** cạnh chuông để lấy thay đổi từ Telegram hoặc thiết bị khác. Web cũng cập nhật mỗi phút khi tab hiện, khi quay lại tab và khi có mạng trở lại. Đồng bộ danh sách không thay thế thao tác **Thử lại** ở bản đang sửa.
+- Đợi **Đã lưu** trước khi đóng. Nếu lỡ tải lại, khi có mạng hãy dùng **Xem bản nháp** cho Ghi nhanh hoặc mở lại đúng ghi chú trong cùng tab. **Khôi phục bản nháp** đưa nội dung trở lại trình soạn; Ghi nhanh cần bấm lưu, ghi chú đang sửa tiếp tục tự lưu. Khi có xung đột, so sánh với bản máy chủ và chọn **Lưu bản sao** để giữ cả hai. Bỏ nháp không thu hồi yêu cầu đã gửi.
+- Bản nháp văn bản nằm trong `sessionStorage` của tab theo tài khoản, không phải bản sao lưu hay chế độ chạy ngoại tuyến. Không lưu tệp. Nếu trình duyệt chặn lưu trữ hoặc hết chỗ, sao chép nội dung trước khi tải lại. Đăng xuất xóa nháp của ứng dụng trong tab đó. Tránh máy dùng chung, không dựa vào khả năng khôi phục sau khi đóng tab.
+
+### Dọn Hộp thư
+
+- Dùng **Lọc đặc điểm** (chưa gắn thẻ, đã ghim, có liên kết nguồn, có ảnh) cùng bộ lọc thẻ hoặc tìm kiếm. Bấm **Chọn nhiều**, chọn từng ghi chú hoặc cả trang (tối đa 20) rồi **Xem trước**. Có thể chuyển vào kho hoặc về Hộp thư, ghim/bỏ ghim, thêm/gỡ một thẻ. Chỉ các ghi chú có thay đổi mới được lưu. Nếu một mục cần sửa đã đổi phiên bản, cả lượt bị từ chối.
+- **Hoàn tác** ngay trong bảng kết quả trước khi đóng. Nếu người khác vừa sửa một mục, hệ thống sẽ không ghi đè. Khi mất phản hồi, chọn **Thử lại** trong cùng bảng để kiểm tra đúng lượt vừa gửi.
+- Dùng tài khoản demo **An** để thử: bấm thông báo **đề xuất Telegram chờ duyệt** trong Hôm nay, đọc đề xuất mẫu và chọn **Xác nhận** hoặc **Bỏ qua**. Không có kết nối Telegram thật trong demo.
+- Nếu mất phản hồi khi duyệt, **Thử lại xác nhận** hoặc **Thử lại bỏ qua** gửi lại đúng quyết định vừa chọn. **Tải lại đề xuất** chỉ đọc danh sách, không ghi thêm. Nếu đã thấy **Đã xử lý** thì chỉ cần tải lại danh sách.
 
 ## Dữ liệu lưu lâu dài: môi trường Supabase riêng
 
@@ -66,11 +83,18 @@ Trên Windows, để tự chạy khi đăng nhập: tạo tác vụ trong Task S
 | `/tim từ khóa`, `/inbox`, `/tags` | Tìm không phân biệt dấu, xem 8 kết quả đầu hoặc 40 thẻ phổ biến. |
 | `/hoi Dự án Sao Mai đã quyết định gì?` | Tổng hợp có nguồn, bấm để đọc lại. Kiểm tra trích đoạn vì AI có thể hiểu sai. |
 | `/task Báo cáo 45p hạn mai 15h`, `/lich Họp mai 9h`, `/today` | Việc không có hạn vẫn được phép. Lịch thiếu giờ kết thúc đề xuất 60 phút. Giờ Việt Nam, tính “mai” theo lúc gửi. Chỉ ghi việc/lịch hoặc thay thẻ sau **Xác nhận**; nháp hết hạn sau 24 giờ. |
+| `/choduyet` | Xem lại đề xuất việc, lịch, thay thẻ sắp hết hạn trước; chọn từng mục để xem chi tiết. Cũng có thể duyệt từ **Hộp thư** trên web. Hai nơi dùng chung một lần xác nhận; lịch trùng giữ nguyên đề xuất. Khi nguồn đã đổi, bỏ qua và gửi lệnh mới. |
 | `/trung`, `/goptag` | So sánh tối đa 400 ghi chú gần nhất hoặc 200 cách viết thẻ phổ biến. Chỉ đề xuất, không tự xóa hay gộp. |
 | `/doc https://…` | Tải trang công khai HTTPS tĩnh, HTML hoặc chữ, không nén, tối đa 1 MiB và 50.000 ký tự. Lưu URL nguồn. Gửi URL thường chỉ lưu link. |
 | PDF có chữ | Trích văn bản cục bộ, tối đa 10 MiB, 50 trang, 50.000 ký tự. Không OCR trang scan. |
 | Tin thoại Telegram | Đặt `TELEGRAM_VOICE_ENABLED=true` và `OPENAI_API_KEY` để gửi Ogg Opus (10 phút, 10 MiB) tới [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text). PDF và thoại chỉ lưu văn bản, không giữ tệp gốc trong Second Brain. |
 | Ảnh | Lưu vào Hộp thư theo giới hạn ảnh ở trên. Dùng `VISION_MODE=live`, khóa và model ảnh, bật phân tích trong Cài đặt rồi nhấn nút gửi ảnh cho OpenAI. Chế độ `mock` chỉ để thử. Nội dung ảnh là bản nháp đến khi duyệt; mở trên web để duyệt bản dài hoặc có quyết định, việc, lịch. |
+
+### Nhắc trước cuộc hẹn và giờ làm trên Telegram
+
+Tắt mặc định. Đặt `TELEGRAM_REMINDERS_ENABLED=true` trong `.env.local` của worker, chạy `npm run telegram:check` rồi khởi động lại `npm run telegram`. Trong **Cài đặt → Nhắc trước khi bắt đầu**, chọn số phút; nhập `0` để tắt cả nhắc web và Telegram. Báo cáo sáng có công tắc riêng. Lưu ý: tiêu đề và thời gian sẽ xuất hiện trong chat riêng và có thể trên màn hình khóa.
+
+Worker kiểm tra mỗi 15 giây khi máy chạy, kể cả khi đóng web. Chỉ nhắc lịch sắp bắt đầu và khung làm việc còn mở, bỏ qua mục đã xem trên web, đã hủy hoặc đã bắt đầu. Dời giờ bắt đầu sẽ có lượt nhắc mới. Nếu Telegram báo quá nhiều yêu cầu, worker chờ rồi thử lại trong khoảng nhắc. Khi mất phản hồi hoặc worker dừng giữa lúc gửi, hệ thống ưu tiên tránh gửi trùng nên có thể bỏ lỡ tin. Không dùng làm báo thức duy nhất.
 
 ## Kiểm thử và bản dựng
 

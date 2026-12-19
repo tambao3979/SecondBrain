@@ -184,6 +184,10 @@ try {
     );
     if (mode === "demo" || mode === "preview")
       await c.query(await readFile("scripts/seed.sql", "utf8"));
+    if (["demo", "preview", "e2e"].includes(mode))
+      await c.query(`insert into telegram_drafts(user_id, bot_id, chat_id, payload)
+        select id, 1, 1, '{"kind":"task","title":"Rà lại kế hoạch tuần","duration_min":30,"due_at":null}'
+        from auth.users where email='an@example.test'`);
   });
   if (mode === "restore") await drill();
   else {

@@ -34,27 +34,41 @@ import {
 import { NoteDraft } from "./draft";
 import { Thumbnail } from "./NotePage";
 import { useGuard } from "./guard";
+import { RecoveryPrompt, RecoveryWarning } from "./RecoveryPrompt";
 import css from "./notes.module.css";
 
 type Props = { ui: UI; id: string; match?: string };
 
 export function Editor(props: Props) {
-  return <LoadNote key={props.id} {...props} />;
+  return (
+    <LoadNote key={props.ui.data.workspaceId + ":" + props.id} {...props} />
+  );
 }
 
 function LoadNote(props: Props) {
   // Freeze the version we started editing, even if another tab syncs a newer
   // version or moves the note to trash during an unrelated workspace refresh.
   const [initial] = useState(() =>
-    props.ui.data.notes.find((n) => n.id === props.id && !n.deleted_at),
+    props.ui.data.notes.find((n) => n.id === props.id),
   );
   if (!initial) return <p className="muted">Ghi chú không còn khả dụng.</p>;
   return <Edit {...props} initial={initial} />;
 }
 
 function Edit({ ui, id, match = "", initial }: Props & { initial: Note }) {
-  const [session] = useState(() => new NoteDraft(initial, ui.refresh));
-  const { draft, dirty, error, saving, latest, locked } = useSyncExternalStore(
+  const [session] = useState(
+    () => new NoteDraft(initial, ui.refresh, ui.data.workspaceId),
+  );
+  const {
+    draft,
+    dirty,
+    error,
+    saving,
+    latest,
+    locked,
+    recovery,
+    storageFailed,
+  } = useSyncExternalStore(
     session.subscribe,
     session.snapshot,
     session.snapshot,
@@ -71,20 +85,13 @@ function Edit({ ui, id, match = "", initial }: Props & { initial: Note }) {
   const change = session.change;
   useGuard(ui, session.leave, dirty);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || error || locked) return;
     const save = () => {
       if (document.hidden) void session.flush();
     };
-    const leave = () => {
-      void session.flush();
-    };
     document.addEventListener("visibilitychange", save);
-    window.addEventListener("beforeunload", leave);
-    return () => {
-      document.removeEventListener("visibilitychange", save);
-      window.removeEventListener("beforeunload", leave);
-    };
-  }, [dirty, session]);
+    return () => document.removeEventListener("visibilitychange", save);
+  }, [dirty, error, locked, session]);
   useEffect(() => {
     const area = editor.current;
     if (!match || !area) return;
@@ -95,7 +102,7 @@ function Edit({ ui, id, match = "", initial }: Props & { initial: Note }) {
       const ratio = range.start / Math.max(1, area.value.length);
       area.scrollTop = ratio * area.scrollHeight - area.clientHeight / 2;
     }
-  }, [match]);
+  }, [match, recovery]);
 
   const pages = useMemo(
     () =>
@@ -106,6 +113,21 @@ function Edit({ ui, id, match = "", initial }: Props & { initial: Note }) {
       ),
     [ui.data.notes, id],
   );
+  if (recovery)
+    return (
+      <RecoveryPrompt
+        title={recovery.draft.title}
+        body={recovery.draft.body_md}
+        uncertain={!!recovery.pending}
+        onRestore={session.restore}
+        onDiscard={() => {
+          session.discard();
+          if (initial.deleted_at) ui.open(null);
+        }}
+      />
+    );
+  if (initial.deleted_at && !dirty && !locked)
+    return <p className="muted">Ghi chú không còn khả dụng.</p>;
   const suggestions = hint
     ? [...pages.values()].filter((n) =>
         normalize(n.title).includes(normalize(hint.query)),
@@ -243,6 +265,7 @@ function Edit({ ui, id, match = "", initial }: Props & { initial: Note }) {
           )}
         </span>
       </div>
+      {storageFailed && <RecoveryWarning />}
       {error && (
         <div className="error" role="alert">
           {error}

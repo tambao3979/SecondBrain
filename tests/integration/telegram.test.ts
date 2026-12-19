@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, it, vi } from "vitest";
 import { context, pool } from "@/server/db";
+import { dispatch } from "@/server/dispatch";
+import type { Workspace } from "@/domain/model";
+import { propose } from "@/server/telegram/drafts";
 import { Problem } from "@/server/core";
 import { saveNote } from "@/server/notes";
 import { mention } from "@/domain/search";
@@ -185,6 +188,116 @@ it("answers from scoped excerpts with working sources and never cites an out-of-
   expect((await receive("/hoi thiết kế"))[0].text).not.toContain("Bịa");
   expect((await receive("/hoi Galaxy"))[0].text).toContain("Không tìm thấy");
   expect(ask).toHaveBeenCalledTimes(2);
+});
+it("reviews and resolves a private proposal once across the web and Telegram, including a lost response", async () => {
+  const { ctx, receive, click, rows } = await setup();
+  const other = await setup();
+  const [original] = await receive("/task Đối soát chi phí 45p hạn mai 15h");
+  const [queue] = await receive("/choduyet");
+  const [review] = await click(choose(queue));
+  expect(review).toEqual(original);
+  const workspace = async (c = ctx) =>
+    (await dispatch(c, "workspace", "GET", {})) as Workspace;
+  const [p] = (await workspace()).proposals;
+  expect(p).toMatchObject({
+    kind: "task",
+    title: "Đối soát chi phí",
+    detail: expect.stringContaining("16/03/2027 15:00"),
+    outdated: false,
+  });
+  expect(p).not.toHaveProperty("chat_id");
+  expect(p).not.toHaveProperty("bot_id");
+  expect((await workspace(other.ctx)).proposals).toEqual([]);
+  const input = { requestId: crypto.randomUUID(), id: p.id, approve: true };
+  const decide = (c = ctx) => dispatch(c, "proposals/decide", "POST", input);
+  await expect(decide(other.ctx)).rejects.toMatchObject({ status: 409 });
+  const [a, b] = await Promise.all([decide(), decide()]);
+  expect(a).toEqual({ id: p.id, kind: "task" });
+  expect(b).toEqual(a);
+  expect((await click(choose(review)))[0].text).toContain("đã được xử lý");
+  expect((await workspace()).proposals).toEqual([]);
+  expect((await receive("/choduyet"))[0].text).toContain("Không có đề xuất");
+  expect(await rows("select title from tasks")).toEqual([{ title: p.title }]);
+  expect(
+    JSON.stringify(await rows("select result_ids from operations")),
+  ).not.toContain(p.title);
+});
+it("keeps a schedule collision for review and serializes concurrent bot/web decisions", async () => {
+  const { ctx, receive, click, rows } = await setup();
+  const [preview] = await receive("/lich Xem mẫu mai 9h-10h");
+  const decide = (r: Reply, approve = true) =>
+    dispatch(ctx, "proposals/decide", "POST", {
+      requestId: crypto.randomUUID(),
+      id: choose(r).split(":")[1],
+      approve,
+    });
+  const [web, bot] = await Promise.allSettled([
+    decide(preview),
+    click(choose(preview)),
+  ]);
+  if (web.status === "rejected")
+    expect(web.reason).toMatchObject({ status: 409 });
+  expect(bot.status).toBe("fulfilled");
+  expect(await rows("select title from calendar_entries")).toEqual([
+    { title: "Xem mẫu" },
+  ]);
+  const [overlap] = await receive("/lich Hẹn khác mai 9h");
+  await expect(decide(overlap)).rejects.toMatchObject({ status: 409 });
+  expect((await receive("/choduyet"))[0].buttons?.[0][0].text).toContain(
+    "Hẹn khác",
+  );
+  await decide(overlap, false);
+  expect(await rows("select * from telegram_drafts")).toEqual([]);
+});
+it("preserves changed tags, hides trashed sources, ignores expired drafts and limits bot pages to that chat", async () => {
+  const { ctx, receive, click, services } = await setup();
+  const get = async () =>
+    ((await dispatch(ctx, "workspace", "GET", {})) as Workspace).proposals;
+  const note = await ctx.tx((db) =>
+    saveNote(db, { title: "Thư tháng ba", tags: ["Viết"] }),
+  );
+  const [tags] = await receive("/the " + note.id + " Tài liệu, Khách hàng");
+  const id = choose(tags).split(":")[1];
+  const next = await ctx.tx((db) =>
+    saveNote(db, { version: note.version, tags: ["Quan trọng"] }, note.id),
+  );
+  expect(await get()).toMatchObject([{ id, kind: "tags", outdated: true }]);
+  const review = (await click(choose((await receive("/choduyet"))[0])))[0];
+  expect(choose(review)).toBe("no:" + id);
+  await expect(
+    dispatch(ctx, "proposals/decide", "POST", {
+      id,
+      approve: true,
+      requestId: crypto.randomUUID(),
+    }),
+  ).rejects.toMatchObject({ status: 409 });
+  await ctx.tx((db) =>
+    saveNote(db, { version: next.version, deleted_at: true }, note.id),
+  );
+  expect(await get()).toEqual([]);
+  await ctx.tx(async (db) => {
+    const p = {
+      kind: "task",
+      title: "Riêng",
+      duration_min: 30,
+      due_at: null,
+    } as const;
+    await propose(db, { ...services, chatId: 777 }, p);
+    await propose(db, { ...services, botId: 999 }, p);
+    for (let i = 1; i <= 9; i++)
+      await propose(db, services, { ...p, title: "Duyệt " + i });
+  });
+  const [first] = await receive("/choduyet");
+  expect(first.buttons![8][0].text).toBe("Trang sau");
+  const [last] = await click(first.buttons![8][0].callback_data);
+  expect(last.buttons![1][0].text).toBe("Trang trước");
+  expect(JSON.stringify([first, last])).not.toContain("Riêng");
+  await pool().query(
+    "update telegram_drafts set expires_at=now()-interval '1 minute' where user_id=$1",
+    [ctx.userId],
+  );
+  expect(await get()).toEqual([]);
+  expect((await click(choose(first)))[0].text).toContain("hết hạn");
 });
 it("sends the morning report once, with Vietnam dates and only confirmed work", async () => {
   const { user, ctx, services, api, receive, click } = await setup();

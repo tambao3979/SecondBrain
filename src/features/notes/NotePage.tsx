@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import {
   Camera,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   FilePlus2,
@@ -82,11 +83,19 @@ export function NotePage(props: Props) {
 
 function Results({ ui, screen, query }: Props) {
   const [tag, setTag] = useState("");
+  const [category, setCategory] = useState("");
+  const [selected, setSelected] = useState<Note[] | null>(null);
   const [state, setState] = useState<Note["state"] | "">("");
   const [position, setPosition] = useState({ query, offset: 0 });
   const cursor = position.query === query ? position.offset : 0;
-  if (position.query !== query) setPosition({ query, offset: 0 });
-  const jump = (offset = 0) => setPosition({ query, offset });
+  if (position.query !== query) {
+    setPosition({ query, offset: 0 });
+    setSelected(null);
+  }
+  const jump = (offset = 0) => {
+    setSelected(null);
+    setPosition({ query, offset });
+  };
   const filter = screen === "search" ? state || undefined : screen;
   const tags = useMemo(
     () =>
@@ -96,10 +105,6 @@ function Results({ ui, screen, query }: Props) {
           .flatMap((n) => n.tags),
       ).sort((a, b) => a.localeCompare(b, "vi")),
     [ui.data.notes, filter],
-  );
-  const { items, total, nextCursor } = useMemo(
-    () => searchNotes(ui.data.notes, { q: query, tag, state: filter, cursor }),
-    [ui.data.notes, query, filter, tag, cursor],
   );
   const images = useMemo(() => {
     const map = new Map<string, Attachment[]>();
@@ -111,6 +116,35 @@ function Results({ ui, screen, query }: Props) {
     }
     return map;
   }, [ui.data.attachments]);
+  const { items, total, nextCursor } = useMemo(() => {
+    const notes = category
+      ? ui.data.notes.filter((n) => {
+          switch (category) {
+            case "untagged":
+              return !n.tags.length;
+            case "pinned":
+              return n.pinned;
+            case "source":
+              return !!n.source_url;
+            case "photo":
+              return images.has(n.id);
+          }
+        })
+      : ui.data.notes;
+    return searchNotes(notes, { q: query, tag, state: filter, cursor });
+  }, [ui.data.notes, category, images, query, filter, tag, cursor]);
+  // Don't silently change the selection when an edit arrives from another tab.
+  const stale = selected?.some(
+    (n) =>
+      !items.some(({ note }) => note.id === n.id && note.version === n.version),
+  );
+  const all = !stale && selected?.length === items.length;
+  const toggle = (note: Note) =>
+    setSelected((current) =>
+      current?.some((n) => n.id === note.id)
+        ? current.filter((n) => n.id !== note.id)
+        : [...(current ?? []), note],
+    );
   const capture = () => ui.open({ kind: "capture", text: query });
   const controls = (
     <div className="row">
@@ -171,12 +205,27 @@ function Results({ ui, screen, query }: Props) {
               {tag && !tags.includes(tag) && <option>{tag}</option>}
             </select>
           </label>
-          {(tag || state || query) && (
+          <select
+            aria-label="Lọc đặc điểm"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              jump();
+            }}
+          >
+            <option value="">Tất cả đặc điểm</option>
+            <option value="untagged">Chưa gắn thẻ</option>
+            <option value="pinned">Đã ghim</option>
+            <option value="source">Có liên kết nguồn</option>
+            <option value="photo">Có ảnh</option>
+          </select>
+          {(tag || state || query || category) && (
             <button
               className="ghost"
               onClick={() => {
                 setState("");
                 setTag("");
+                setCategory("");
                 jump();
                 if (query) ui.go(screen === "search" ? "library" : screen);
               }}
@@ -206,16 +255,60 @@ function Results({ ui, screen, query }: Props) {
             ? " · Ghim trước, sau đó theo lần sửa gần nhất"
             : ""}
         </span>
+        {!selected && !!items.length && (
+          <button className="ghost" onClick={() => setSelected([])}>
+            <CheckSquare size={16} />
+            Chọn nhiều
+          </button>
+        )}
         {(total > PAGE_SIZE || cursor > 0) && controls}
       </div>
+      {selected && (
+        <div className={css.selection}>
+          <div className="between wrap">
+            <button
+              className="ghost"
+              disabled={!items.length}
+              onClick={() => setSelected(all ? [] : items.map((i) => i.note))}
+            >
+              {all ? "Bỏ chọn cả trang" : "Chọn cả trang"}
+            </button>
+            <span className="small" aria-live="polite">
+              Đã chọn {selected.length}/{items.length}
+            </span>
+            <div className="row wrap">
+              <button className="ghost" onClick={() => setSelected(null)}>
+                Hủy chọn
+              </button>
+              <button
+                className="btn"
+                disabled={!selected.length || stale}
+                onClick={() => {
+                  ui.open({ kind: "batch", notes: selected });
+                  setSelected(null);
+                }}
+              >
+                Xem trước
+              </button>
+            </div>
+          </div>
+          {stale && (
+            <p role="alert" className="error small">
+              Danh sách đã thay đổi. Vui lòng chọn lại ghi chú.
+            </p>
+          )}
+        </div>
+      )}
       {!items.length && (
         <div className="card empty">
           <SearchX size={28} />
           <h3>
-            {query || tag || state
+            {query || tag || state || category
               ? "Không tìm thấy ghi chú"
               : screen === "inbox"
-                ? "Hộp thư trống"
+                ? ui.data.proposals.length
+                  ? "Không còn ghi chú cần sắp xếp"
+                  : "Hộp thư trống"
                 : "Chưa có ghi chú ở đây"}
           </h3>
           <p>
@@ -235,13 +328,32 @@ function Results({ ui, screen, query }: Props) {
       <div className={css.grid}>
         {items.map(({ note, snippet }) => {
           const photos = images.get(note.id);
+          const checked = selected?.some((n) => n.id === note.id);
           return (
-            <article key={note.id} className={"card " + css.result}>
+            <article
+              key={note.id}
+              className={
+                "card " + css.result + (checked ? " " + css.selected : "")
+              }
+            >
+              {selected && (
+                <label className={"row " + css.pick}>
+                  <input
+                    type="checkbox"
+                    aria-label={"Chọn " + note.title}
+                    checked={!!checked}
+                    onChange={() => toggle(note)}
+                  />
+                  {checked ? "Đã chọn" : "Chọn"}
+                </label>
+              )}
               <button
                 data-testid="note-card"
                 className={css.open}
                 onClick={() =>
-                  ui.open({ kind: "note", id: note.id, match: query })
+                  selected
+                    ? toggle(note)
+                    : ui.open({ kind: "note", id: note.id, match: query })
                 }
               >
                 <span className="row between wrap small muted">
@@ -263,7 +375,7 @@ function Results({ ui, screen, query }: Props) {
                 <strong>
                   <Highlight text={note.title} query={query} />
                 </strong>
-                {snippet && (
+                {snippet && snippet.trim() !== note.title && (
                   <span className={css.excerpt}>
                     <Highlight
                       text={snippet.replace(wikiLink, "[[$1]]")}

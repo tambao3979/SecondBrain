@@ -12,7 +12,16 @@ import {
   collect,
   prepareCapture,
 } from "./capture";
-import { activeNote, propose, preview, quick, decide } from "./drafts";
+import {
+  activeNote,
+  propose,
+  preview,
+  quick,
+  decide,
+  pendingProposals,
+  proposalPageSize,
+  type Owner,
+} from "./drafts";
 import { listTags, sources, duplicates, tagSuggestions } from "./knowledge";
 import { agenda, requestKey } from "./reports";
 
@@ -22,6 +31,7 @@ const help = [
   "/tim từ khóa · tìm ghi chú",
   "/hoi câu hỏi · hỏi AGY với trích đoạn từ kho",
   "/inbox · Hộp thư    /tags · thẻ thường dùng",
+  "/choduyet · xem lại đề xuất việc, lịch và thẻ",
   "/trung · ghi chú có thể trùng",
   "/goptag · gợi ý hợp nhất thẻ",
   "/task Viết báo cáo 45p hạn mai 15h",
@@ -103,6 +113,39 @@ async function search(db: DB, q: string, inbox: boolean): Promise<Reply> {
       ),
     ].join("\n\n"),
     buttons: items.map((n, i) => [openNote(n.id, i + 1 + ". " + n.title)]),
+  };
+}
+async function queue(db: DB, owner: Owner, page: number): Promise<Reply> {
+  const rows = await pendingProposals(db, owner, page * proposalPageSize);
+  if (!rows.length)
+    return {
+      text: page
+        ? "Danh sách đã thay đổi. Nhắn /choduyet để xem lại."
+        : "Không có đề xuất chờ duyệt.",
+    };
+  const more = rows.length > proposalPageSize;
+  if (more) rows.pop();
+  const buttons = rows.map((p) => {
+    const kind =
+      p.kind === "task" ? "Việc" : p.kind === "event" ? "Lịch" : "Thẻ";
+    const title = p.kind === "tags" ? (p.noteTitle ?? p.title) : p.title;
+    return [
+      button(
+        clip((p.outdated ? "Nguồn đã đổi · " : "") + kind + " · " + title, 58),
+        "review:" + p.id,
+      ),
+    ];
+  });
+  const nav = [];
+  if (page) nav.push(button("Trang trước", "queue:" + (page - 1)));
+  if (more) nav.push(button("Trang sau", "queue:" + (page + 1)));
+  if (nav.length) buttons.push(nav);
+  return {
+    text:
+      "Chờ duyệt · trang " +
+      (page + 1) +
+      "\nSắp hết hạn trước. Chọn một đề xuất để kiểm tra trước khi xác nhận.",
+    buttons,
   };
 }
 async function ask(
@@ -308,12 +351,21 @@ async function route(
   const read = async (work: (db: DB) => Promise<Reply>) => [await ctx.tx(work)];
   if ("callback" in incoming) {
     const [action, id, number, extra] = incoming.callback.data.split(":");
+    if (/^queue:\d{1,6}$/.test(incoming.callback.data))
+      return read((db) => queue(db, services, Number(id)));
     if (
       !uuid.safeParse(id).success ||
       extra !== undefined ||
       (number !== undefined && !/^\d{1,10}$/.test(number))
     )
       throw stale();
+    if (action === "review")
+      return read(
+        async (db) =>
+          (await preview(db, services, id)) ?? {
+            text: "Đề xuất đã được xử lý hoặc hết hạn. Nhắn /choduyet để xem lại.",
+          },
+      );
     if (action === "yes" || action === "no")
       return commit(async (db) => ({
         kind: await decide(db, services, id, action === "yes"),
@@ -358,6 +410,8 @@ async function route(
               : "\nAGY tắt: nội dung mới vào Hộp thư."),
         },
       ];
+    case "/choduyet":
+      return read((db) => queue(db, services, 0));
     case "/today":
       return read(async (db) => ({ text: await agenda(db) }));
     case "/tim":

@@ -1,3 +1,76 @@
+.queue {
+  margin-bottom: 24px;
+  border-top: 3px solid var(--accent);
+  padding-bottom: 8px;
+}
+.queue header {
+  padding-bottom: 14px;
+}
+.queue header svg {
+  color: var(--accent);
+}
+.proposal {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+}
+.proposalText {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  color: var(--accent);
+  font-size: 13px;
+}
+.source:hover {
+  text-decoration: underline;
+}
+.selection {
+  position: sticky;
+  top: 8px;
+  z-index: 4;
+  padding: 10px 14px;
+  background: #eff9f5;
+  border: 1px solid #acd9cd;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px #133f3612;
+}
+.result.selected {
+  border-color: var(--accent);
+  background: #f4fcf9;
+}
+.pick {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+}
+.preview {
+  border-block: 1px solid var(--line);
+}
+.preview li {
+  padding: 12px 0;
+}
+.preview li + li {
+  border-top: 1px solid var(--line);
+}
+.preview b {
+  color: var(--accent);
+}
+.preview strong {
+  display: block;
+  margin-bottom: 5px;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
@@ -48,6 +121,11 @@
 }
 .open svg {
   color: var(--accent);
+}
+.open mark {
+  color: inherit;
+  background: #fce9b3;
+  border-radius: 3px;
 }
 .excerpt {
   font-size: 0.9rem;

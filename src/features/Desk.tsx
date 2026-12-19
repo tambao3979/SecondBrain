@@ -21,7 +21,9 @@ import {
   LogOut,
   NotebookPen,
   Plus,
+  RefreshCw,
   Search,
+  Send,
   Settings2,
   SunMedium,
   Trash2,
@@ -35,6 +37,13 @@ import { Today } from "./Today";
 import { Settings, Trash } from "./Settings";
 import { Landscape } from "./Landscape";
 import { NotePage, Capture, Editor } from "./notes";
+import { BatchReview } from "./notes/BatchReview";
+import { ProposalQueue } from "./notes/ProposalQueue";
+import {
+  clearRecovery,
+  hasCaptureRecovery,
+  hasNoteRecovery,
+} from "./notes/recovery";
 import { ImageReview, Upload } from "./images";
 import { ActionForm, Calendar } from "./calendar";
 import { Planner } from "./planner";
@@ -170,6 +179,7 @@ const nav = [
   ["library", Archive],
 ] as const;
 const titles: Record<Panel["kind"], string> = {
+  batch: "Sắp xếp ghi chú",
   capture: "Ghi nhanh",
   task: "Việc cần làm",
   event: "Sự kiện",
@@ -181,6 +191,8 @@ const titles: Record<Panel["kind"], string> = {
 };
 function Detail({ panel: p, ui }: { panel: Panel; ui: UI }) {
   switch (p.kind) {
+    case "batch":
+      return <BatchReview ui={ui} notes={p.notes} />;
     case "capture":
       return <Capture ui={ui} text={p.text} />;
     case "note":
@@ -247,12 +259,15 @@ export function Desk({ initial }: { initial: Workspace }) {
     [panel, setPanel] = useState<Panel | null>(null),
     [query, setQuery] = useState(""),
     [notice, setNotice] = useState(""),
+    [recoverable, setRecoverable] = useState(false),
+    [refreshing, setRefreshing] = useState(false),
+    [syncError, setSyncError] = useState(""),
     [menu, setMenu] = useState(""),
     [serial, setSerial] = useState(0);
   const search = useRef<HTMLInputElement>(null),
     guardRef = useRef<Parameters<UI["guard"]>[0]>(null),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
-    seq = useRef(0);
+    latestRead = useRef<Promise<void> | undefined>(undefined);
   const guard = useCallback<UI["guard"]>((fn) => {
     guardRef.current = fn;
   }, []);
@@ -262,35 +277,63 @@ export function Desk({ initial }: { initial: Workspace }) {
     timer.current = setTimeout(() => setNotice(""), 4500);
   }, []);
   // Editors distinguish a failed write from a failed read after commit.
-  const refresh = useCallback(async () => {
-    const ticket = ++seq.current;
-    const result = await api<Workspace>("workspace");
-    if (ticket !== seq.current) return;
-    if (result.workspaceId !== initial.workspaceId) {
-      location.reload();
-      return;
-    }
-    setData(result);
+  const refresh = useCallback(() => {
+    // A background sync can overtake a read after a write. The caller must
+    // observe the newer read's result, not an early (false) success.
+    const read: Promise<void> = api<Workspace>("workspace").then(
+      (result) => {
+        if (latestRead.current !== read) return latestRead.current;
+        if (result.workspaceId !== initial.workspaceId) {
+          clearRecovery();
+          location.reload();
+          return;
+        }
+        setData(result);
+        setSyncError("");
+      },
+      (error) => {
+        if (latestRead.current !== read) return latestRead.current;
+        setSyncError(message(error));
+        throw error;
+      },
+    );
+    latestRead.current = read;
+    return read;
   }, [initial.workspaceId]);
-  const change = useCallback(async (p: Panel | null, page?: Screen) => {
-    if (guardRef.current && !(await guardRef.current())) return false;
-    const hash = p?.kind === "note" ? "#note-" + p.id : "";
-    if (location.hash !== hash)
-      history.replaceState(
-        history.state,
-        "",
-        location.pathname + location.search + hash,
-      );
-    setMenu("");
-    setSerial((n) => n + 1);
-    setPanel(p);
-    if (page) {
-      setQuery("");
-      setScreen(page);
-      window.scrollTo(0, 0);
+  async function syncNow() {
+    setRefreshing(true);
+    try {
+      await refresh();
+      toast("Đã cập nhật dữ liệu.");
+    } catch (error) {
+      toast(message(error));
+    } finally {
+      setRefreshing(false);
     }
-    return true;
-  }, []);
+  }
+  const change = useCallback(
+    async (p: Panel | null, page?: Screen) => {
+      if (guardRef.current && !(await guardRef.current())) return false;
+      const hash = p?.kind === "note" ? "#note-" + p.id : "";
+      if (location.hash !== hash)
+        history.replaceState(
+          history.state,
+          "",
+          location.pathname + location.search + hash,
+        );
+      if (!p) setRecoverable(hasCaptureRecovery(initial.workspaceId));
+      setMenu("");
+      setSerial((n) => n + 1);
+      setPanel(p);
+      if (page) {
+        setQuery("");
+        setScreen(page);
+        window.scrollTo(0, 0);
+      }
+      return true;
+    },
+    [initial.workspaceId],
+  );
   const open = useCallback(
     (p: Panel | null) => {
       void change(p);
@@ -305,10 +348,15 @@ export function Desk({ initial }: { initial: Workspace }) {
   );
   useEffect(() => {
     function visit() {
+      setRecoverable(hasCaptureRecovery(initial.workspaceId));
       const key = location.hash.slice("#note-".length);
       if (
         location.hash.startsWith("#note-") &&
-        initial.notes.some((n) => n.id === key && !n.deleted_at)
+        initial.notes.some(
+          (n) =>
+            n.id === key &&
+            (!n.deleted_at || hasNoteRecovery(initial.workspaceId, key)),
+        )
       )
         open({ kind: "note", id: key });
     }
@@ -326,12 +374,16 @@ export function Desk({ initial }: { initial: Workspace }) {
       ? "An"
       : "Bình"
     : data.email.split("@")[0];
-  const count = data.notes.filter(
-    (n) => n.state === "inbox" && !n.deleted_at,
-  ).length;
+  const count =
+    data.notes.filter((n) => n.state === "inbox" && !n.deleted_at).length +
+    data.proposals.length;
   useEffect(() => {
+    const offline = () =>
+      setSyncError("Mất kết nối. Dữ liệu trên màn hình có thể chưa cập nhật.");
     const update = () => {
-      if (!document.hidden) void refresh().catch((err) => toast(message(err)));
+      if (document.hidden) return;
+      if (!navigator.onLine) return offline();
+      void refresh().catch((err) => toast(message(err)));
     };
     const minutes = setInterval(update, 60000);
     const onPage = (event: PageTransitionEvent) => {
@@ -340,11 +392,13 @@ export function Desk({ initial }: { initial: Workspace }) {
     document.addEventListener("visibilitychange", update);
     window.addEventListener("pageshow", onPage);
     window.addEventListener("online", update);
+    window.addEventListener("offline", offline);
     return () => {
       clearInterval(minutes);
       document.removeEventListener("visibilitychange", update);
       window.removeEventListener("pageshow", onPage);
       window.removeEventListener("online", update);
+      window.removeEventListener("offline", offline);
     };
   }, [refresh, toast]);
   useEffect(() => {
@@ -389,6 +443,7 @@ export function Desk({ initial }: { initial: Workspace }) {
   async function logout() {
     try {
       await api("logout", {});
+      clearRecovery();
       location.replace("/");
     } catch (err) {
       toast(message(err));
@@ -497,7 +552,8 @@ export function Desk({ initial }: { initial: Workspace }) {
             <Search size={18} />
             <input
               aria-label="Tìm ghi chú"
-              placeholder="Tìm ghi chú, thẻ, nguồn…"
+              placeholder="Tìm ghi chú…"
+              title="Tìm theo tiêu đề, nội dung, thẻ hoặc URL nguồn"
               ref={search}
               value={query}
               onChange={(e) => {
@@ -528,6 +584,15 @@ export function Desk({ initial }: { initial: Workspace }) {
               Demo
             </span>
           )}
+          <button
+            className="icon"
+            aria-label="Đồng bộ ngay"
+            title="Đồng bộ ngay"
+            disabled={refreshing}
+            onClick={syncNow}
+          >
+            <RefreshCw size={18} className={refreshing ? "syncing" : ""} />
+          </button>
           <div className="menuSlot">
             <button
               className="icon"
@@ -570,6 +635,37 @@ export function Desk({ initial }: { initial: Workspace }) {
           </div>
         </header>
         <main className="content">
+          {syncError && (
+            <div className="remind between wrap syncWarning" role="status">
+              <span>{syncError}</span>
+              <button className="ghost" onClick={syncNow} disabled={refreshing}>
+                Đồng bộ lại
+              </button>
+            </div>
+          )}
+          {recoverable && !panel && (
+            <div className="remind between wrap" role="status">
+              <span>Bạn có bản nháp Ghi nhanh trong tab này.</span>
+              <button
+                className="ghost"
+                onClick={() => open({ kind: "capture" })}
+              >
+                Xem bản nháp
+              </button>
+            </div>
+          )}
+          {screen === "today" && data.proposals.length > 0 && (
+            <button
+              className="remind between reviewLink"
+              onClick={() => go("inbox")}
+            >
+              <span className="row">
+                <Send size={17} />
+                {data.proposals.length} đề xuất Telegram chờ duyệt
+              </span>
+              <ArrowRight size={17} />
+            </button>
+          )}
           {alerts.map((e) => (
             <div className="remind between wrap" role="status" key={e.id}>
               <span>
@@ -600,6 +696,7 @@ export function Desk({ initial }: { initial: Workspace }) {
             </div>
           ))}
           {screen !== "today" && <h1 className="pageTitle">{pages[screen]}</h1>}
+          {screen === "inbox" && <ProposalQueue ui={ui} />}
           {screen === "today" ? (
             <Today ui={ui} name={name} />
           ) : screen === "calendar" ? (

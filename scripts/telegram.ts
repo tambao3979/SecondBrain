@@ -38,6 +38,8 @@ async function main() {
       (options.ai ? "bật" : "tắt") +
       " · báo cáo: " +
       (options.at || "tắt") +
+      " · nhắc lịch: " +
+      (options.reminders ? "bật" : "tắt") +
       " · thoại: " +
       (process.env.TELEGRAM_VOICE_ENABLED === "true" ? "bật" : "tắt"),
   );

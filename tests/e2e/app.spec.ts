@@ -242,7 +242,28 @@ test("K01–K04: capture, offline retry, two tabs keep their versions, trash and
     ).status(),
   ).toBe(404);
 });
-test("360 px: day/week render 00:15 once in Vietnam and quick entry remains editable", async ({
+test("month dashboard summarizes the month, navigates months, and opens a selected day", async ({ page: p }) => {
+  await p.setViewportSize({ width: 360, height: 800 });
+  await signIn(p, "An");
+  await p.getByRole("navigation").getByText("Lịch", { exact: true }).click();
+  await expect(p.getByRole("region", { name: "Dashboard lịch tháng" })).toBeVisible();
+  await expect(p.getByText("Sự kiện tháng này")).toBeVisible();
+  await expect(p.getByText("Việc đang mở")).toBeVisible();
+  await expect(p.getByText(/quá hạn · .*chưa xếp/)).toBeVisible();
+  await expect(p.getByRole("grid", { name: "Lịch tháng 03/2027" })).toBeVisible();
+  await expect(p.getByRole("gridcell")).toHaveCount(36);
+  await fit(p);
+  await p.screenshot({ path: "test-results/month-dashboard-mobile.png" });
+  await btn(p, "Tháng sau").click();
+  await expect(p.getByRole("grid", { name: "Lịch tháng 04/2027" })).toBeVisible();
+  await btn(p, "Tháng này").click();
+  await p.getByRole("gridcell", { name: /15\/03\/2027/ }).click();
+  await expect(p.getByLabel("Xem ngày")).toHaveValue("2027-03-15");
+  await expect(p.getByText("Thứ 2 · 15/03")).toBeVisible();
+  await fit(p);
+});
+
+ test("360 px: day/week render 00:15 once in Vietnam and quick entry remains editable", async ({
   page: p,
 }) => {
   await p.setViewportSize({ width: 360, height: 800 });
@@ -257,6 +278,7 @@ test("360 px: day/week render 00:15 once in Vietnam and quick entry remains edit
   await p.getByTestId("action-save").click();
   await expect(p.getByRole("dialog")).toHaveCount(0);
   await p.getByRole("navigation").getByText("Lịch", { exact: true }).click();
+  await btn(p, "Ngày").click();
   await btn(p, "Ngày sau").click();
   await expect(p.getByText("00:15–00:45")).toHaveCount(1);
   await fit(p);

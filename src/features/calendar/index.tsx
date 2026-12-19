@@ -7,6 +7,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  CircleCheck,
+  ListChecks,
   LockKeyhole,
   LockKeyholeOpen,
   Plus,
@@ -103,6 +105,146 @@ function TaskList({ ui, blocks }: { ui: UI; blocks: Map<string, Entry> }) {
           </button>
         );
       })}
+    </section>
+  );
+}
+
+function MonthDashboard({
+  ui,
+  selected,
+  onSelect,
+}: {
+  ui: UI;
+  selected: DateTime;
+  onSelect: (day: DateTime) => void;
+}) {
+  const month = selected.startOf("month");
+  const gridStart = month.startOf("week");
+  const gridEnd = month.endOf("month").endOf("week");
+  const now = DateTime.fromISO(ui.data.now, { zone: ZONE });
+  const dayStart = (day: DateTime) => day.startOf("day").toMillis();
+  const dayEnd = (day: DateTime) => day.plus({ days: 1 }).startOf("day").toMillis();
+  const entries = ui.data.entries.filter((entry) => !entry.cancelled_at);
+  const tasks = ui.data.tasks.filter((task) => task.status === "open");
+  const scheduled = new Set(
+    entries.flatMap((entry) => (entry.task_id ? [entry.task_id] : [])),
+  );
+  const overdue = tasks.filter(
+    (task) => task.due_at && Date.parse(task.due_at) < now.toMillis(),
+  );
+  const unscheduled = tasks.filter((task) => !scheduled.has(task.id));
+  const monthEnd = month.plus({ months: 1 });
+  const dayEntries = (day: DateTime) =>
+    entries.filter((entry) => {
+      const start = Date.parse(entry.starts_at);
+      const end = Date.parse(entry.ends_at);
+      return start < dayEnd(day) && end > dayStart(day);
+    });
+  const monthEntries = entries.filter((entry) => {
+    const start = Date.parse(entry.starts_at);
+    const end = Date.parse(entry.ends_at);
+    return start < monthEnd.toMillis() && end > month.toMillis();
+  });
+  const busiest = Array.from(
+    { length: month.daysInMonth ?? 0 },
+    (_, index): { day: DateTime; count: number } => {
+      const day = month.set({ day: index + 1 });
+      return { day, count: dayEntries(day).length };
+    },
+  ).sort((a, b) => b.count - a.count)[0] ?? { day: month, count: 0 };
+  const days = Math.round(gridEnd.diff(gridStart, "days").days) + 1;
+  const labels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  const attention = overdue.length + unscheduled.length;
+  const monthLabel = month.toFormat("MM/yyyy");
+  return (
+    <section className={styles.dashboard} aria-label="Dashboard lịch tháng">
+      <div className={styles.stats}>
+        <div className={styles.stat}>
+          <CalendarDays size={18} />
+          <strong>{monthEntries.length}</strong>
+          <span>Sự kiện tháng này</span>
+        </div>
+        <div className={styles.stat}>
+          <CircleCheck size={18} />
+          <strong>{tasks.length}</strong>
+          <span>Việc đang mở</span>
+        </div>
+        <button
+          className={styles.statButton}
+          onClick={() => onSelect(busiest?.day ?? selected)}
+        >
+          <Clock3 size={18} />
+          <strong>{busiest?.count ?? 0}</strong>
+          <span>
+            {busiest?.count
+              ? `Bận nhất · ${busiest.day.toFormat("dd/MM")}`
+              : "Ngày bận nhất"}
+          </span>
+        </button>
+        <button
+          className={styles.statButton}
+          onClick={() => ui.open({ kind: "planner" })}
+        >
+          <ListChecks size={18} />
+          <strong>{attention}</strong>
+          <span>
+            {overdue.length} quá hạn · {unscheduled.length} chưa xếp
+          </span>
+        </button>
+      </div>
+      <div
+        className={styles.monthGrid}
+        role="grid"
+        aria-label={`Lịch tháng ${monthLabel}`}
+      >
+        {labels.map((label) => (
+          <strong className={styles.weekday} role="columnheader" key={label}>
+            {label}
+          </strong>
+        ))}
+        {Array.from({ length: days }, (_, index) => {
+          const day = gridStart.plus({ days: index });
+          const list = dayEntries(day);
+          const current = day.hasSame(now, "day");
+          const active = day.hasSame(selected, "day");
+          return (
+            <button
+              key={day.toISODate()}
+              role="gridcell"
+              aria-label={`${day.toFormat("dd/MM/yyyy")}, ${list.length} mục`}
+              className={`${styles.monthDay} ${
+                day.month !== month.month || day.year !== month.year
+                  ? styles.outside
+                  : ""
+              } ${current ? styles.current : ""} ${active ? styles.selected : ""}`}
+              onClick={() => onSelect(day)}
+            >
+              <span className={styles.dayNumber}>{day.day}</span>
+              <span className={styles.dayItems}>
+                {list.slice(0, 3).map((entry) => (
+                  <span
+                    key={entry.id}
+                    className={
+                      entry.kind === "event"
+                        ? styles.eventDot
+                        : styles.taskDot
+                    }
+                    title={entry.title}
+                  >
+                    {entry.title}
+                  </span>
+                ))}
+              </span>
+              {list.length > 3 && <small>+{list.length - 3} mục</small>}
+            </button>
+          );
+        })}
+      </div>
+      <div className={styles.monthHint}>
+        <span className={styles.eventLegend}>Sự kiện</span>
+        <span className={styles.taskLegend}>Việc đã xếp</span>
+        <span className="muted">Chọn một ngày để xem chi tiết</span>
+      </div>
     </section>
   );
 }
@@ -236,6 +378,7 @@ export function Calendar({ ui }: { ui: UI }) {
   const today = DateTime.fromISO(ui.data.now, { zone: ZONE }).startOf("day");
   const [date, setDate] = useState<string | null>(null);
   const [week, setWeek] = useState(false);
+  const [month, setMonth] = useState(true);
   const selected = date ? DateTime.fromISO(date, { zone: ZONE }) : today;
   const first = week ? selected.startOf("week") : selected;
   const count = week ? 7 : 1;
@@ -255,12 +398,25 @@ export function Calendar({ ui }: { ui: UI }) {
     <div className="stack">
       <div className="row between wrap">
         <div className="tabs">
-          {["Ngày", "Tuần"].map((label, i) => (
+          {["Tháng", "Ngày", "Tuần"].map((label) => (
             <button
               key={label}
-              className={week === !!i ? "active" : ""}
-              aria-pressed={week === !!i}
-              onClick={() => setWeek(!!i)}
+              className={
+                (month
+                  ? label === "Tháng"
+                  : week
+                    ? label === "Tuần"
+                    : label === "Ngày")
+                  ? "active"
+                  : ""
+              }
+              aria-pressed={
+                month ? label === "Tháng" : week ? label === "Tuần" : label === "Ngày"
+              }
+              onClick={() => {
+                setMonth(label === "Tháng");
+                setWeek(label === "Tuần");
+              }}
             >
               {label}
             </button>
@@ -288,7 +444,24 @@ export function Calendar({ ui }: { ui: UI }) {
           </button>
         </div>
       </div>
-      <div className={`card stack ${styles.frame}`}>
+      {month ? (
+        <>
+          <div className="between wrap">
+            <div className="row wrap">
+              <button className="icon" aria-label="Tháng trước" onClick={() => setDate(selected.minus({ months: 1 }).toISODate())}>
+                <ChevronLeft size={18} />
+              </button>
+              <strong className={styles.monthTitle}>Tháng {selected.toFormat("MM/yyyy")}</strong>
+              <button className="icon" aria-label="Tháng sau" onClick={() => setDate(selected.plus({ months: 1 }).toISODate())}>
+                <ChevronRight size={18} />
+              </button>
+              <button className="ghost" onClick={() => setDate(null)}>Tháng này</button>
+            </div>
+            <span className="muted small">Giờ Việt Nam · Chọn một ngày để xem chi tiết</span>
+          </div>
+          <MonthDashboard ui={ui} selected={selected} onSelect={(day) => { setDate(day.toISODate()); setMonth(false); setWeek(false); }} />
+        </>
+      ) : <div className={`card stack ${styles.frame}`}>
         <div className="between wrap row">
           <div className="row wrap">
             <button
@@ -345,7 +518,7 @@ export function Calendar({ ui }: { ui: UI }) {
             );
           })}
         </div>
-      </div>
+      </div>}
       <TaskList ui={ui} blocks={blocks} />
     </div>
   );

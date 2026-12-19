@@ -131,7 +131,8 @@ export function Settings({ ui }: { ui: UI }) {
             />
           </label>
           <p className="muted small">
-            Chỉ nhắc khi đang mở ứng dụng. Nhập 0 để tắt.
+            Nhắc trên web khi đang mở ứng dụng và qua Telegram nếu đã bật nhắc
+            lịch trên máy chạy bot. Nhập 0 để tắt cả hai.
           </p>
         </section>
         <section className="stack card">

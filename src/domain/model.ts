@@ -58,6 +58,16 @@ export type Run = Row & {
   model: string;
   applied_at: string | null;
 };
+export type PendingProposal = {
+  id: string;
+  kind: "event" | "task" | "tags";
+  title: string;
+  detail: string;
+  expiresAt: string;
+  noteId: string | null;
+  noteTitle: string | null;
+  outdated: boolean;
+};
 export type Workspace = {
   profile: Profile;
   notes: Note[];
@@ -66,6 +76,7 @@ export type Workspace = {
   entries: Entry[];
   attachments: Attachment[];
   runs: Run[];
+  proposals: PendingProposal[];
   now: string;
   email: string;
   workspaceId: string;
@@ -76,6 +87,7 @@ export type Workspace = {
 export type Screen =
   "today" | "inbox" | "library" | "calendar" | "trash" | "settings" | "search";
 export type Panel =
+  | { kind: "batch"; notes: Note[] }
   | { kind: "note"; id: string; match?: string }
   | { kind: "capture"; text?: string }
   | { kind: "upload"; file?: File; noteId?: string }

@@ -411,6 +411,7 @@ small {
 }
 .searchBox input:not([type]) {
   background: none;
+  text-overflow: ellipsis;
   padding: 0;
   outline: none;
   border: none;
@@ -502,6 +503,30 @@ small {
   border-radius: 12px;
   padding: 8px 14px;
   margin-bottom: 14px;
+}
+.reviewLink {
+  width: 100%;
+  color: var(--accent);
+  text-align: left;
+  min-height: 44px;
+  font-weight: 500;
+}
+.reviewLink:hover {
+  background: #d6ede6;
+}
+.syncWarning {
+  color: #864e17;
+  background: #fff4dc;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .syncing {
+    animation: syncSpin 1s linear infinite;
+  }
+  @keyframes syncSpin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 }
 .detail {
   position: fixed;
