@@ -9,6 +9,9 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "demo": "node scripts/demo.mjs",
+    "telegram": "node --env-file-if-exists=.env.local --import tsx scripts/telegram.ts",
+    "telegram:id": "npm run telegram -- --id",
+    "telegram:check": "npm run telegram -- --check",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint src scripts tests",
@@ -22,7 +25,9 @@
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.1",
     "@supabase/supabase-js": "^2.95.0",
+    "cheerio": "^1.2.0",
     "fflate": "^0.8.2",
+    "ipaddr.js": "^2.5.0",
     "lucide-react": "^0.577.0",
     "luxon": "^3.7.2",
     "next": "16.5.3",
@@ -32,6 +37,8 @@
     "react-markdown": "^10",
     "remark-gfm": "^4",
     "sharp": "^0.34.5",
+    "tsx": "^4.23.16",
+    "unpdf": "^3.1.0",
     "zod": "^4.3.0"
   },
   "devDependencies": {

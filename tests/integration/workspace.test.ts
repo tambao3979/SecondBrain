@@ -52,6 +52,7 @@ it("K01 enforces RLS on an unfiltered query, ownership changes, forged user_id a
         "calendar_entries",
         "operations",
         "analysis_runs",
+        "telegram_drafts",
         "attachments",
         "note_links",
         "brain_private.sessions",

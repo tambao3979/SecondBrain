@@ -32,7 +32,7 @@ Nếu đã có bản xem trước chạy ở cổng 3000, mở luôn địa ch�
 Dùng **dự án Supabase thử trống**, tách biệt dữ liệu thật. Dùng PostgreSQL 17, có Auth, Storage và quyền tạo btree_gist. Không chạy scripts/test-db.sql hoặc scripts/seed.sql trên Supabase. Sao lưu trước mọi thay đổi lược đồ. Không đưa khóa, mật khẩu hoặc URL kết nối vào chat, mã nguồn, lịch sử shell hay biến NEXT_PUBLIC_*.
 
 1. Trong Supabase Auth, bật email/mật khẩu, tắt đăng ký tự do. Tạo và xác nhận hai người dùng thử qua quản trị. Chỉ cấp tài khoản cho người được phép. Ứng dụng không mở đăng ký.
-2. Dùng tài khoản quản trị dự án thử chạy **một lần** các tệp trong [supabase/migrations](supabase/migrations) theo thứ tự 000100 → 000200 → 000300 → 000400 (SQL Editor, từng tệp). Cần schema auth, storage có sẵn. Không dùng lại bucket images của hệ thống khác. Kiểm tra bucket **images** riêng tư và không có chính sách khác cho phép truy cập ngoài ứng dụng.
+2. Dùng tài khoản quản trị dự án thử chạy **một lần** các tệp trong [supabase/migrations](supabase/migrations) theo thứ tự 000100 → 000200 → 000300 → 000400 → 000500 (SQL Editor, từng tệp). Cần schema auth, storage có sẵn. Không dùng lại bucket images của hệ thống khác. Kiểm tra bucket **images** riêng tư và không có chính sách khác cho phép truy cập ngoài ứng dụng.
 3. Dùng psql với kết nối quản trị bảo mật vào đúng DB thử. Cấp mật khẩu riêng mạnh cho vai trò máy chủ bằng lệnh tương tác `\password brain_server`, sau đó `ALTER ROLE brain_server LOGIN;`. Không cấp BYPASSRLS, quyền chủ sở hữu hay quyền postgres cho tài khoản ứng dụng. Xác minh kết nối bằng vai trò này. Tài khoản brain_app không đăng nhập trực tiếp.
 4. Sao chép [.env.example](.env.example) thành `.env.local`, điền các biến dưới đây. Khởi động lại máy chủ sau khi sửa. Không đặt DEMO_DIR, DEMO_PASSWORD, DEMO_NOW. Chạy `npm run dev`, mở http://127.0.0.1:3000. Lệnh này **không** khởi tạo cơ sở dữ liệu hay tự bật demo.
 
@@ -47,6 +47,30 @@ Dùng **dự án Supabase thử trống**, tách biệt dữ liệu thật. Dùn
 | OPENAI_MODEL, OPENAI_API_KEY | Chỉ cần cho live. Chọn model hỗ trợ ảnh và Structured Outputs qua Responses API. |
 
 Ảnh JPEG, PNG hoặc WebP tĩnh, một tệp/lượt, tối đa 5 MiB, 24 triệu điểm ảnh. Máy chủ kiểm tra định dạng, tự xoay và mã hóa lại để loại siêu dữ liệu. Ảnh lưu có thể không giống từng byte của tệp gốc. Bật live cần cả cấu hình máy chủ, quyền trong Cài đặt và thao tác **Phân tích ảnh**. Chỉ gửi ảnh đang chọn, không gửi kho ghi chú; giới hạn 10 lượt/tài khoản/ngày theo giờ Việt Nam, gồm cả lượt lỗi sau khi bắt đầu. Chỉ thử ảnh không nhạy cảm trước, kiểm lại số và giờ bằng mắt. Muốn tắt: đặt VISION_MODE=off rồi khởi động lại.
+
+## Nhắn Telegram vào Second Brain
+
+Bot cá nhân, một tài khoản Telegram ↔ một tài khoản Second Brain. Dùng Node.js 24 và `npm ci` ở thư mục dự án. Cần kết nối Internet và PostgreSQL lưu lâu dài như trên; không dùng `npm run demo`. Nếu đã chạy đến 000400, sao lưu rồi chỉ chạy [000500](supabase/migrations/20261219000500_telegram.sql) một lần trên đúng Supabase. Bot dùng [long polling](https://core.telegram.org/bots/api#getupdates), không cần mở cổng và không cần chạy web liên tục.
+
+1. Tạo bot mới riêng bằng `/newbot` với [BotFather](https://t.me/BotFather). Không dùng chung với webhook hay worker khác. Điền `TELEGRAM_BOT_TOKEN` trong `.env.local` theo [.env.example](.env.example); không chép đè cấu hình đang có, không gửi token qua chat. Dừng worker trước khi ghép nối.
+2. Chạy `npm run telegram:id`, gửi đúng `/id MÃ` hiện trong terminal cho bot **bằng chat riêng**. Điền `TELEGRAM_ALLOWED_USER_ID` nhận được ở terminal. Chỉ ghép nối lúc khởi tạo vì lệnh này bỏ qua tin nhắn trước đó. Không dùng tên tài khoản hay ID nhóm.
+3. Trong Supabase → Authentication → Users, đối chiếu đúng email rồi chép UUID vào `SECOND_BRAIN_USER_ID`. Kiểm tra kỹ: bot có thể đọc và gửi dữ liệu tài khoản đó tới ID Telegram đã chọn mà không cần đăng nhập web. Bảo vệ máy, bản sao, `.env.local` và tài khoản Telegram. Tin nhắn bot không phải Secret Chat.
+4. Muốn tự tóm tắt, gắn thẻ, liên kết và hỏi đáp: cài [Antigravity CLI](https://antigravity.google/docs/cli/headless), chạy `agy` đăng nhập một lần dưới đúng tài khoản hệ điều hành chạy worker. `agy --help` phải có `--settings`, `--input-format`, `--disable-slash-commands` và `--json-schema`. Đặt `AUTO_TAG_ENABLED=true`. Dùng `AGY_COMMAND=agy` hoặc đường dẫn tuyệt đối đến chương trình, không thêm tham số. Nên dùng tài khoản riêng không cài hook hay plugin. Không bật tự động cấp quyền. Mỗi lượt gửi cho AGY nội dung mới kèm tối đa 60 thẻ và 8 tiêu đề, hoặc câu hỏi cùng tối đa 5 trích đoạn. Cân nhắc lịch sử của CLI, chi phí và dữ liệu nhạy cảm trước khi bật. Nếu tắt hoặc AGY lỗi, bot vẫn lưu văn bản vào Hộp thư; `/hoi` trả trích đoạn liên quan.
+5. Đặt `TELEGRAM_MORNING_TIME=07:00` hoặc để trống để tắt. Chạy `npm run telegram:check` để kiểm tra biến cục bộ (không kiểm tra đăng nhập hay DB), sau đó `npm run telegram`. Khởi động lại sau khi đổi cấu hình. Nhắn `/start`, thử `Nghiên cứu thiết kế Sao Mai`, `/tim Sao Mai`, rồi `/lich Họp mai 9h-10h` và chọn **Bỏ qua**. Kiểm tra kết quả trên web bằng đúng tài khoản. Dừng bằng Ctrl+C.
+
+Trên Windows, để tự chạy khi đăng nhập: tạo tác vụ trong Task Scheduler dưới tài khoản đã đăng nhập AGY, chọn **At log on**, Program `cmd.exe`, Arguments `/d /c npm run telegram`, Start in là thư mục chứa `package.json`. Chọn không chạy phiên thứ hai. Khi máy ngủ/tắt, worker không hoạt động; Telegram chỉ giữ cập nhật chưa nhận tối đa 24 giờ. Báo cáo gửi một lần trong buổi sáng từ giờ đã chọn đến trước 12:00 giờ Việt Nam, không gửi bù sau trưa. Nếu mạng đứt đúng lúc xác nhận giao tin, thông báo có thể lặp; một cập nhật không tạo thêm ghi chú hoặc việc khi được xử lý lại.
+
+| Gửi cho bot | Kết quả |
+| --- | --- |
+| Văn bản, tin chuyển tiếp, `/luu …` | Giữ nội dung, gửi tóm tắt và thẻ vào ghi chú khi bật AGY. Thiếu căn cứ thì vào Hộp thư. Bấm **Xem ghi chú** hoặc **Sửa thẻ** rồi gửi `/the …` theo hướng dẫn. |
+| `/tim từ khóa`, `/inbox`, `/tags` | Tìm không phân biệt dấu, xem 8 kết quả đầu hoặc 40 thẻ phổ biến. |
+| `/hoi Dự án Sao Mai đã quyết định gì?` | Tổng hợp có nguồn, bấm để đọc lại. Kiểm tra trích đoạn vì AI có thể hiểu sai. |
+| `/task Báo cáo 45p hạn mai 15h`, `/lich Họp mai 9h`, `/today` | Việc không có hạn vẫn được phép. Lịch thiếu giờ kết thúc đề xuất 60 phút. Giờ Việt Nam, tính “mai” theo lúc gửi. Chỉ ghi việc/lịch hoặc thay thẻ sau **Xác nhận**; nháp hết hạn sau 24 giờ. |
+| `/trung`, `/goptag` | So sánh tối đa 400 ghi chú gần nhất hoặc 200 cách viết thẻ phổ biến. Chỉ đề xuất, không tự xóa hay gộp. |
+| `/doc https://…` | Tải trang công khai HTTPS tĩnh, HTML hoặc chữ, không nén, tối đa 1 MiB và 50.000 ký tự. Lưu URL nguồn. Gửi URL thường chỉ lưu link. |
+| PDF có chữ | Trích văn bản cục bộ, tối đa 10 MiB, 50 trang, 50.000 ký tự. Không OCR trang scan. |
+| Tin thoại Telegram | Đặt `TELEGRAM_VOICE_ENABLED=true` và `OPENAI_API_KEY` để gửi Ogg Opus (10 phút, 10 MiB) tới [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text). PDF và thoại chỉ lưu văn bản, không giữ tệp gốc trong Second Brain. |
+| Ảnh | Lưu vào Hộp thư theo giới hạn ảnh ở trên. Dùng `VISION_MODE=live`, khóa và model ảnh, bật phân tích trong Cài đặt rồi nhấn nút gửi ảnh cho OpenAI. Chế độ `mock` chỉ để thử. Nội dung ảnh là bản nháp đến khi duyệt; mở trên web để duyệt bản dài hoặc có quyết định, việc, lịch. |
 
 ## Kiểm thử và bản dựng
 
