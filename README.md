@@ -44,6 +44,19 @@ Màn hình **Lịch** mở mặc định ở chế độ **Tháng**. Dashboard h
 - Dùng tài khoản demo **An** để thử: bấm thông báo **đề xuất Telegram chờ duyệt** trong Hôm nay, đọc đề xuất mẫu và chọn **Xác nhận** hoặc **Bỏ qua**. Không có kết nối Telegram thật trong demo.
 - Nếu mất phản hồi khi duyệt, **Thử lại xác nhận** hoặc **Thử lại bỏ qua** gửi lại đúng quyết định vừa chọn. **Tải lại đề xuất** chỉ đọc danh sách, không ghi thêm. Nếu đã thấy **Đã xử lý** thì chỉ cần tải lại danh sách.
 
+## Triển khai production trên Railway
+
+Railway cần **hai service** từ repository này:
+
+1. **Web**: dùng `railway.json`, build bằng `npm ci && npm run build`, chạy `npm run start`, health check `/api/health`.
+2. **Telegram worker**: service thứ hai dùng cùng commit, Start Command `npm run telegram`. Không chạy worker trong web service; Railway restart policy phải giữ worker chạy liên tục.
+
+Trong Railway, tạo project từ GitHub repository `tambao3979/SecondBrain`, chọn branch `supabase`, rồi tạo service Web. Thêm service Worker từ cùng repository và đặt Start Command `npm run telegram`. Khai báo các biến môi trường production trong **cả hai service**; `TELEGRAM_*`, `SECOND_BRAIN_USER_ID`, `AUTO_TAG_ENABLED` và `AGY_*` chỉ cần ở Worker. Không dùng `npm run demo`.
+
+Bắt buộc cấu hình ở Web: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_ORIGIN` (domain Railway/custom domain đầy đủ, không có `/` cuối), `VISION_MODE=off` hoặc `live`, và các biến OpenAI nếu bật live. Bắt buộc cấu hình ở Worker: cùng `DATABASE_URL`, `SUPABASE_*`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_ID`, `SECOND_BRAIN_USER_ID`, `TELEGRAM_MORNING_TIME`, `TELEGRAM_REMINDERS_ENABLED`; AGY chỉ bật sau khi đã đăng nhập AGY trong môi trường worker.
+
+Không đưa secret vào GitHub, `NEXT_PUBLIC_*`, log hoặc chat. Chạy migrations `000100` → `000500` một lần trên đúng Supabase production, kiểm tra Auth/Storage riêng tư, sao lưu trước khi chạy. Sau deploy, mở `/api/health`, đăng nhập bằng tài khoản Auth đã cấp, kiểm tra ghi chú/lịch, rồi gửi `/start` và `/today` cho bot. Railway CLI không được cài trong workspace này; bước tạo project, cấp secret và chọn domain cần thực hiện trong Railway dashboard.
+
 ## Dữ liệu lưu lâu dài: môi trường Supabase riêng
 
 Dùng **dự án Supabase thử trống**, tách biệt dữ liệu thật. Dùng PostgreSQL 17, có Auth, Storage và quyền tạo btree_gist. Không chạy scripts/test-db.sql hoặc scripts/seed.sql trên Supabase. Sao lưu trước mọi thay đổi lược đồ. Không đưa khóa, mật khẩu hoặc URL kết nối vào chat, mã nguồn, lịch sử shell hay biến NEXT_PUBLIC_*.
